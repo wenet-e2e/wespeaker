@@ -73,6 +73,15 @@ def compute_pmiss_pfa_rbst(scores, labels, weights=None):
 
     fnr = np.cumsum(tgt_wghts) / np.sum(tgt_wghts)
     fpr = 1 - np.cumsum(imp_wghts) / np.sum(imp_wghts)
+
+    # A threshold cannot split trials with identical scores, so every trial in
+    # a tie group gets the rates after the whole group is rejected. Otherwise
+    # the result depends on the order of tied trials in the trial list.
+    sorted_scores = np.asarray(scores)[sorted_ndx]
+    group_end = np.r_[sorted_scores[1:] != sorted_scores[:-1], True]
+    group_idx = np.cumsum(np.r_[0, group_end[:-1]])
+    fnr = fnr[group_end][group_idx]
+    fpr = fpr[group_end][group_idx]
     return fnr, fpr
 
 
