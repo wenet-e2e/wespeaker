@@ -24,49 +24,13 @@ import multiprocessing
 import subprocess
 from scipy.io import wavfile
 import numpy as np
-import struct
 
 AUDIO_FORMAT_SETS = set(['flac', 'mp3', 'm4a', 'ogg', 'opus', 'wav', 'wma'])
 
 
 def write_wav_to_bytesio(audio_data, sample_rate):
-    audio_data = audio_data.astype(np.int16)
-
     with io.BytesIO() as wav_stream:
-        # WAV header values
-        num_channels = 1  # Mono audio
-        bytes_per_sample = 2  # Assuming 16-bit audio
-
-        # Write WAV header
-        wav_stream.write(b'RIFF')
-        wav_stream.write(b'\x00\x00\x00\x00')  # Placeholder for file size
-        wav_stream.write(b'WAVE')
-
-        # Write format chunk
-        wav_stream.write(b'fmt ')
-        wav_stream.write(struct.pack('<I', 16))  # Chunk size
-        wav_stream.write(struct.pack('<H', 1))  # Audio format (PCM)
-        wav_stream.write(struct.pack('<H', num_channels))
-        wav_stream.write(struct.pack('<I', sample_rate))
-        wav_stream.write(
-            struct.pack('<I', sample_rate * num_channels * bytes_per_sample))
-        wav_stream.write(struct.pack('<H', num_channels * bytes_per_sample))
-        wav_stream.write(struct.pack('<H', bytes_per_sample * 8))
-
-        # Write data chunk header
-        wav_stream.write(b'data')
-        wav_stream.write(struct.pack('<I', len(audio_data) * bytes_per_sample))
-
-        # Write audio data
-        for sample in audio_data:
-            wav_stream.write(struct.pack('<h', sample))
-
-        # Go back and fill in the correct file size
-        file_size = wav_stream.tell()
-        wav_stream.seek(4)
-        wav_stream.write(struct.pack('<I', file_size - 8))
-
-        # Return the BytesIO stream
+        wavfile.write(wav_stream, sample_rate, audio_data)
         return wav_stream.getvalue()
 
 
