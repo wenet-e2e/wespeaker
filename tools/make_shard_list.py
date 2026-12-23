@@ -19,6 +19,7 @@ import logging
 import os
 import random
 import tarfile
+import tempfile
 import time
 import multiprocessing
 import subprocess
@@ -103,10 +104,7 @@ def write_tar_file(data_list, tar_file, index=0, total=1):
 
             ts = time.time()
             if wav.endswith('|'):
-                p = subprocess.Popen(wav[:-1],
-                                     shell=True,
-                                     stdout=subprocess.PIPE)
-                data = p.stdout.read()
+                data = subprocess.check_output(wav[:-1], shell=True)
             else:
                 with open(wav, 'rb') as fin:
                     data = fin.read()
@@ -216,19 +214,23 @@ def main():
     chunks = [data[i:i + num] for i in range(0, len(data), num)]
     os.makedirs(args.shards_dir, exist_ok=True)
 
-    # Using thread pool to speedup
-    pool = multiprocessing.Pool(processes=args.num_threads)
-    shards_list = []
-    tasks_list = []
     num_chunks = len(chunks)
-    for i, chunk in enumerate(chunks):
-        tar_file = os.path.join(args.shards_dir,
-                                '{}_{:09d}.tar'.format(args.prefix, i))
-        shards_list.append(tar_file)
-        pool.apply_async(write_tar_file, (chunk, tar_file, i, num_chunks))
+    # Keep the published list and its archives intact if any worker fails.
+    with tempfile.TemporaryDirectory(dir=args.shards_dir) as staging:
+        shards_list = []
+        staged = []
+        for i in range(num_chunks):
+            name = '{}_{:09d}.tar'.format(args.prefix, i)
+            shards_list.append(os.path.join(args.shards_dir, name))
+            staged.append(os.path.join(staging, '{}.tar'.format(i)))
 
-    pool.close()
-    pool.join()
+        jobs = [(chunk, staged[i], i, num_chunks)
+                for i, chunk in enumerate(chunks)]
+        with multiprocessing.Pool(processes=args.num_threads) as pool:
+            pool.starmap(write_tar_file, jobs, chunksize=1)
+
+        for source, target in zip(staged, shards_list):
+            os.replace(source, target)
 
     with open(args.shards_list, 'w', encoding='utf8') as fout:
         for name in shards_list:
