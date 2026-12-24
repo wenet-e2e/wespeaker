@@ -42,28 +42,27 @@ def main(utt2dur, trial_path, each_trial_num=10000):
                     long_spk2utt[spk] = []
                 long_spk2utt[spk].append(utt)
 
-    long_spks = list(long_spk2utt.keys())
-    short_spks = list(short_spk2utt.keys())
-
-    for spk in long_spks:
-        if spk not in short_spks:
-            long_spk2utt.pop(spk, None)
-    long_spks = list(long_spk2utt.keys())
-    for spk in short_spks:
-        if spk not in long_spks:
-            short_spk2utt.pop(spk, None)
-    short_spks = list(short_spk2utt.keys())
+    speakers = [spk for spk in short_spk2utt if spk in long_spk2utt]
+    # Each group uses the same enrollment speaker for all three conditions.
+    eligible = []
+    for spk in speakers:
+        short_spk2utt[spk] = list(dict.fromkeys(short_spk2utt[spk]))
+        long_spk2utt[spk] = list(dict.fromkeys(long_spk2utt[spk]))
+        if len(short_spk2utt[spk]) >= 2 and len(long_spk2utt[spk]) >= 2:
+            eligible.append(spk)
+    if each_trial_num >= 2 and (len(speakers) < 2 or not eligible):
+        raise ValueError("Need two speakers with short and long recordings, "
+                         "one with two distinct utterances of each length")
 
     with open(trial_path, 'w') as f:
         for _ in tqdm(range(each_trial_num // 2)):
-            enroll_spk = random.choice(short_spks)
-            spk_index = short_spks.index(enroll_spk)
-            nontarget_spk = random.choice(short_spks[:spk_index] +
-                                          short_spks[spk_index + 1:])
+            enroll_spk = random.choice(eligible)
+            nontarget_spk = random.choice(
+                [spk for spk in speakers if spk != enroll_spk])
 
             # short2short
-            enroll_utt, test_utt = random.choices(short_spk2utt[enroll_spk],
-                                                  k=2)
+            enroll_utt, test_utt = random.sample(short_spk2utt[enroll_spk],
+                                                 k=2)
             f.write("{} {} {}\n".format(enroll_utt, test_utt, 'target'))
             test_utt = random.choice(short_spk2utt[nontarget_spk])
             f.write("{} {} {}\n".format(enroll_utt, test_utt, 'nontarget'))
@@ -76,8 +75,7 @@ def main(utt2dur, trial_path, each_trial_num=10000):
             f.write("{} {} {}\n".format(enroll_utt, test_utt, 'nontarget'))
 
             # long2long
-            enroll_utt, test_utt = random.choices(long_spk2utt[enroll_spk],
-                                                  k=2)
+            enroll_utt, test_utt = random.sample(long_spk2utt[enroll_spk], k=2)
             f.write("{} {} {}\n".format(enroll_utt, test_utt, 'target'))
             test_utt = random.choice(long_spk2utt[nontarget_spk])
             f.write("{} {} {}\n".format(enroll_utt, test_utt, 'nontarget'))
