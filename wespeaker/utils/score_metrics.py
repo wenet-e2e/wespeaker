@@ -37,9 +37,7 @@ def compute_pmiss_pfa(scores, labels, weights=None):
     tgt_scores = scores[labels == 1]  # target trial scores
     imp_scores = scores[labels == 0]  # impostor trial scores
 
-    resol = max(
-        [np.count_nonzero(labels == 0),
-         np.count_nonzero(labels == 1), 1.e6])
+    resol = max(imp_scores.size, tgt_scores.size, 1_000_000)
     edges = np.linspace(np.min(scores), np.max(scores), resol)
 
     if weights is not None:
