@@ -90,7 +90,7 @@ def cluster(embeddings, p=.01, num_spks=None, min_num_spks=1, max_num_spks=20):
 def read_emb(scp):
     emb_dict = OrderedDict()
     for sub_seg_id, emb in kaldiio.load_scp_sequential(scp):
-        utt = sub_seg_id.split('-')[0]
+        utt = sub_seg_id.rsplit('-', 4)[0]
         if utt not in emb_dict:
             emb_dict[utt] = {}
             emb_dict[utt]['sub_seg'] = []
