@@ -25,10 +25,14 @@ def compute_vector_mean(spk2utt, xvector_scp, spk_xvector_ark):
     # read spk2utt
     spk2utt_dict = {}
     with open(spk2utt, 'r', encoding='utf-8') as fin:
-        lines = fin.readlines()
-        for line in lines:
-            line = line.strip().split(' ')
-            spk2utt_dict[line[0]] = line[1:]
+        for lineno, line in enumerate(fin, 1):
+            fields = line.split()
+            if not fields:
+                continue
+            if len(fields) == 1:
+                raise ValueError(
+                    f'{spk2utt}:{lineno}: missing utterances for {fields[0]}')
+            spk2utt_dict[fields[0]] = fields[1:]
 
     utt2embs = {}
     for utt, emb in kaldiio.load_scp_sequential(xvector_scp):
