@@ -15,8 +15,8 @@
 # limitations under the License.
 
 import argparse
-import glob
 import re
+from pathlib import Path
 
 import torch
 
@@ -48,16 +48,22 @@ def get_args():
 def main():
     args = get_args()
 
-    path_list = glob.glob('{}/[!avg][!final][!convert]*.pt'.format(
-        args.src_path))
-    path_list = sorted(
-        path_list,
-        key=lambda p: int(re.findall(r"(?<=model_)\d*(?=.pt)", p)[0]))
-    path_list = path_list[-args.num:]
+    checkpoints = []
+    for path in Path(args.src_path).iterdir():
+        match = re.fullmatch(r'model_(\d+)\.pt', path.name)
+        if match and path.is_file():
+            epoch = int(match.group(1))
+            if args.min_epoch <= epoch <= args.max_epoch:
+                checkpoints.append((epoch, path))
+
+    if not 0 < args.num <= len(checkpoints):
+        raise ValueError(
+            f'Requested {args.num} checkpoints, found {len(checkpoints)} '
+            f'in epochs [{args.min_epoch}, {args.max_epoch}]')
+    path_list = [path for _, path in sorted(checkpoints)[-args.num:]]
     print(path_list)
     avg = None
     num = args.num
-    assert num == len(path_list)
     for path in path_list:
         print('Processing {}'.format(path))
         states = torch.load(path, map_location=torch.device('cpu'))
