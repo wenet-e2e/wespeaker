@@ -86,7 +86,7 @@ def cllr(target_llrs, nontarget_llrs):
 
     def negative_log_sigmoid(lodds):
         """-log(sigmoid(log_odds))"""
-        return torch.log1p(torch.exp(-lodds))
+        return nn.functional.softplus(-lodds)
 
     return 0.5 * (torch.mean(negative_log_sigmoid(target_llrs)) + torch.mean(
         negative_log_sigmoid(-nontarget_llrs))) / np.log(2)
