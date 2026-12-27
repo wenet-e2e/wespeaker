@@ -27,8 +27,12 @@ def get_mean_std(emb, cohort, top_n):
     emb = emb / np.sqrt(np.sum(emb**2, axis=1, keepdims=True))
     cohort = cohort / np.sqrt(np.sum(cohort**2, axis=1, keepdims=True))
     emb_cohort_score = np.matmul(emb, cohort.T)
-    emb_cohort_score = np.sort(emb_cohort_score, axis=1)[:, ::-1]
-    emb_cohort_score_topn = emb_cohort_score[:, :top_n]
+    if top_n is not None and 0 < top_n < emb_cohort_score.shape[1]:
+        emb_cohort_score.partition(-top_n, axis=1)
+        emb_cohort_score = emb_cohort_score[:, -top_n:]
+    # Preserve the descending reduction order without copying the full matrix.
+    emb_cohort_score.sort(axis=1)
+    emb_cohort_score_topn = emb_cohort_score[:, ::-1][:, :top_n]
 
     emb_mean = np.mean(emb_cohort_score_topn, axis=1)
     emb_std = np.std(emb_cohort_score_topn, axis=1)
